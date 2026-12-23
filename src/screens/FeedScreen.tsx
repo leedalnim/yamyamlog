@@ -52,12 +52,19 @@ export function FeedScreen({
   onChanged,
   syncStuck,
   onSyncStuck,
+  backup,
+  onBackup,
+  onBackupLater,
 }: {
   onAdd: () => void
   onChanged: () => void
   /** 서버에 며칠째 못 닿고 있으면 채워진다 (days: 마지막으로 맞춘 뒤 지난 날) */
   syncStuck?: { days: number | null; hint: string } | null
   onSyncStuck?: () => void
+  /** 백업할 때가 됐으면 채워진다 (days: 지난 날, 한 번도 안 했으면 null) */
+  backup?: { days: number | null }
+  onBackup?: () => void
+  onBackupLater?: () => void
 }) {
   const { cats } = useCatsAndGroups()
   const [snacks, setSnacks] = useState<Snack[]>([])
@@ -157,6 +164,19 @@ export function FeedScreen({
     setShown(FEED_PAGE)
   }, [filter, catId, level, sort, query, minGood])
 
+  // 목록 끝이 화면 가까이 오면 더 보여준다 (스크롤은 #root 가 한다 — redesign.css)
+  const moreRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = moreRef.current
+    if (!el) return
+    const io = new IntersectionObserver(
+      (es) => { if (es.some((e) => e.isIntersecting)) setShown((n) => n + FEED_PAGE) },
+      { root: document.getElementById('root'), rootMargin: '0px 0px 500px 0px' },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [shown, filtered.length, viewing])
+
   // ---- 상세 페이지 ----
   if (viewing) {
     return (
@@ -233,6 +253,18 @@ export function FeedScreen({
             <span>{syncStuck.hint}</span>
           </div>
           <button onClick={onSyncStuck}>확인</button>
+        </div>
+      )}
+      {/* 알림은 한 번에 하나만 — 서버 문제가 먼저다 */}
+      {!syncStuck && backup && (
+        <div className="sync-stuck">
+          <span className="sync-stuck-ico" aria-hidden>💾</span>
+          <div className="sync-stuck-text">
+            <b>백업할 때가 됐어요</b>
+            <span>{backup.days === null ? '아직 백업한 적이 없어요' : `마지막 백업이 ${backup.days}일 전이에요`}</span>
+          </div>
+          <button className="later" onClick={onBackupLater}>나중에</button>
+          <button onClick={onBackup}>백업</button>
         </div>
       )}
 
@@ -340,14 +372,8 @@ export function FeedScreen({
             }}
           />
           ))}
-          {filtered.length > FEED_PAGE && (
-            <button
-              className="records-more"
-              onClick={() => setShown((n) => (n >= filtered.length ? FEED_PAGE : n + FEED_PAGE))}
-            >
-              {shown >= filtered.length ? '접기' : `${Math.min(FEED_PAGE, filtered.length - shown)}개 더 보기`}
-            </button>
-          )}
+          {/* 끝이 가까워지면 다음 기록을 이어 붙인다 */}
+          {shown < filtered.length && <div ref={moreRef} className="feed-more" aria-hidden />}
         </div>
       )}
 

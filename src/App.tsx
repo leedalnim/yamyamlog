@@ -3,6 +3,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { DEFAULT_SETTINGS, type Settings } from './data/types'
 import { readSettings, writeSettings } from './data/db'
 import { ensureSeeded } from './data/repo'
+import { backupDue, snoozeBackup } from './data/backup'
 import { lastSyncFailure, readLastSyncedAt, syncNow } from './data/sync'
 import { FeedScreen } from './screens/FeedScreen'
 import { AddScreen } from './screens/AddScreen'
@@ -39,6 +40,12 @@ export default function App({ onApplyUpdate }: { onApplyUpdate?: () => void }) {
   const [dataVersion, setDataVersion] = useState(0)
 
   const refresh = useCallback(() => setDataVersion((v) => v + 1), [])
+
+  // 백업한 지 오래됐으면 홈에서 알린다. 홈으로 올 때마다 다시 본다
+  const [backup, setBackup] = useState<{ days: number | null }>()
+  useEffect(() => {
+    if (ready && tab === 'feed') void backupDue().then(setBackup)
+  }, [ready, tab, dataVersion])
 
   // 기록 추가 화면도 뒤로 제스처로 닫히게
   useBackGuard(tab === 'add', useCallback(() => setTab('feed'), []))
@@ -146,6 +153,9 @@ export default function App({ onApplyUpdate }: { onApplyUpdate?: () => void }) {
           onChanged={refresh}
           syncStuck={syncStuck}
           onSyncStuck={() => setTab('settings')}
+          backup={backup}
+          onBackup={() => setTab('settings')}
+          onBackupLater={() => { setBackup(undefined); void snoozeBackup() }}
         />
       )}
       {tab === 'add' && <AddScreen onDone={() => { refresh(); setTab('feed') }} onCancel={() => setTab('feed')} />}

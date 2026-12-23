@@ -44,6 +44,49 @@ function base64ToBlob(b64: string, type: string): Blob {
   return new Blob([arr], { type })
 }
 
+/** 수정 시각만 빼고 내용이 같은가 (빈 값과 없는 값은 같게 본다) */
+function sameContent(a: object, b: object): boolean {
+  const flat = (o: object) =>
+    JSON.stringify(
+      Object.entries(o)
+        .filter(([k, v]) => k !== 'updatedAt' && v !== undefined && v !== false && v !== '')
+        .map(([k, v]) => [k, v && typeof v === 'object' ? Object.entries(v).sort() : v])
+        .sort((x, y) => (String(x[0]) < String(y[0]) ? -1 : 1)),
+    )
+  return flat(a) === flat(b)
+}
+
+// ── 백업 알림 ──────────────────────────────────────────────
+const LAST_BACKUP_KEY = 'lastBackupAt'
+const SNOOZE_KEY = 'backupSnoozeUntil'
+const DAY = 86_400_000
+/** 이만큼 백업을 안 했으면 홈에서 알린다 */
+const BACKUP_DUE_DAYS = 30
+const SNOOZE_DAYS = 7
+
+export async function readLastBackupAt(): Promise<number | null> {
+  return ((await (await getDB()).get('meta', LAST_BACKUP_KEY)) as number | undefined) ?? null
+}
+export async function markBackedUp(at = Date.now()): Promise<void> {
+  await (await getDB()).put('meta', at, LAST_BACKUP_KEY)
+}
+export async function snoozeBackup(): Promise<void> {
+  await (await getDB()).put('meta', Date.now() + SNOOZE_DAYS * DAY, SNOOZE_KEY)
+}
+/** 백업할 때가 됐으면 지난 날수(한 번도 안 했으면 null)를, 아니면 undefined 를 준다 */
+export async function backupDue(): Promise<{ days: number | null } | undefined> {
+  const db = await getDB()
+  const now = Date.now()
+  if (((await db.get('meta', SNOOZE_KEY)) as number | undefined ?? 0) > now) return undefined
+  // 직접 적은 기록이 없으면 잃을 것도 없다
+  const own = ((await db.getAll('snacks')) as Snack[]).some((s) => !s.deletedAt && !s.id.startsWith('s-'))
+  if (!own) return undefined
+  const last = await readLastBackupAt()
+  if (last === null) return { days: null }
+  const days = Math.floor((now - last) / DAY)
+  return days >= BACKUP_DUE_DAYS ? { days } : undefined
+}
+
 /** 지금 기기의 모든 기록을 백업 객체로 만든다 */
 export async function createBackup(): Promise<BackupFile> {
   const db = await getDB()
@@ -119,6 +162,16 @@ export function parseBackup(text: string): { data: BackupFile; summary: BackupSu
 export async function restoreBackup(data: BackupFile): Promise<void> {
   const db = await getDB()
 
+  // 백업과 내용이 다른 기록은 '지금 고친 것'으로 친다. 옛 시각 그대로 두면 다음에
+  // 서버와 맞출 때 서버 쪽이 이겨서, 되돌린 내용이 도로 사라진다.
+  // 내용이 같은 기록은 시각을 그대로 둔다 (괜히 다시 올리지 않게)
+  const now = Date.now()
+  const keepWin = <T extends { id: string; updatedAt?: number }>(rec: T, cur?: T): T =>
+    cur && sameContent(rec, cur) ? cur : { ...rec, updatedAt: now }
+  const byId = <T extends { id: string }>(list: T[]) => new Map(list.map((x) => [x.id, x]))
+  const curSnacks = byId((await db.getAll('snacks')) as Snack[])
+  const curCats = byId((await db.getAll('cats')) as Cat[])
+
   // 기존 기록 제거
   for (const store of ['groups', 'cats', 'snacks', 'photos'] as const) {
     const all = await db.getAll(store)
@@ -128,8 +181,8 @@ export async function restoreBackup(data: BackupFile): Promise<void> {
   }
 
   for (const g of data.groups ?? []) await db.put('groups', g)
-  for (const c of data.cats ?? []) await db.put('cats', c)
-  for (const s of data.snacks ?? []) await db.put('snacks', s)
+  for (const c of data.cats ?? []) await db.put('cats', keepWin(c, curCats.get(c.id)))
+  for (const s of data.snacks ?? []) await db.put('snacks', keepWin(s, curSnacks.get(s.id)))
   for (const p of data.photos ?? []) {
     await db.put('photos', { id: p.id, blob: base64ToBlob(p.data, p.type) })
   }

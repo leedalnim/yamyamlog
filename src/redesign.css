@@ -412,7 +412,10 @@ html.kb-open .nav { display: none; }
 .app .feed-list .snack-card:nth-child(7) { animation-delay: .18s }
 .app .feed-list .snack-card:nth-child(8) { animation-delay: .21s }
 .app .feed-list .snack-card:nth-child(9) { animation-delay: .24s }
-.app .feed-list .snack-card:nth-child(n+10) { animation-delay: .27s }
+.app .feed-list .snack-card:nth-child(10) { animation-delay: .27s }
+/* 스크롤로 이어 붙는 줄은 바로 보이게 */
+.app .feed-list .snack-card:nth-child(n+11) { animation: none }
+.feed-more { height: 1px; }
 
 /* 5. 반응을 고르면 — 아래 '연기하는 얼굴' */
 
@@ -497,3 +500,6 @@ html.vt-on .app .detail-page, html.vt-on .app .detail-sheet { animation: none; }
 ::view-transition-old(snack-sheet):only-child { animation: yl-sheet-up .3s ease-in reverse both; }
 /* 아래 탭은 전환 중에도 맨 위에 (새로 생긴 상세 시트가 덮지 않게) */
 ::view-transition-group(yl-nav) { z-index: 5; }
+
+/* 백업 알림의 '나중에' — 글자만 */
+.app .sync-stuck button.later { background: none; color: var(--muted); padding: 7px 4px; }

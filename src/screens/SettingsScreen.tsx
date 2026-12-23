@@ -3,6 +3,8 @@ import type { Settings } from '../data/types'
 import {
   backupFileName,
   createBackup,
+  markBackedUp,
+  readLastBackupAt,
   parseBackup,
   restoreBackup,
   type BackupFile,
@@ -58,6 +60,9 @@ export function SettingsScreen({
   const [note, setNote] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
   // 안내 문단은 한 줄만 보이고 '자세히'를 눌러야 펼쳐진다 — 긴 문단이 화면을 채워 안 읽혔다
   const [more, setMore] = useState<{ backup?: boolean; share?: boolean }>({})
+  const [lastBackup, setLastBackup] = useState<number | null>(null)
+  // 만들어 둔 백업 파일 — 아이폰이 저장 창을 막으면 한 번 더 눌러 이걸 저장한다
+  const [readyFile, setReadyFile] = useState<{ file: File; summary: string } | null>(null)
   const [pending, setPending] = useState<{ data: BackupFile; summary: BackupSummary } | null>(null)
 
   // ── 공유(클라우드) ──────────────────────────────────────────
@@ -105,6 +110,7 @@ export function SettingsScreen({
     void (async () => {
       setHouse(await readHousehold())
       setLastSync(await readLastSyncedAt())
+      setLastBackup(await readLastBackupAt())
     })()
   }, [])
 
@@ -182,44 +188,60 @@ export function SettingsScreen({
     }
   }
 
+  async function saved(text: string) {
+    const at = Date.now()
+    await markBackedUp(at)
+    setLastBackup(at)
+    setReadyFile(null)
+    setNote({ kind: 'ok', text })
+  }
+
   async function doExport() {
     setBusy('export')
     setNote(null)
     try {
-      const backup = await createBackup()
-      const name = backupFileName()
-      const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' })
-      const summary = `기록 ${backup.snacks.length}건, 사진 ${backup.photos.length}장`
-
-      // 아이폰 사파리는 blob 링크 다운로드를 무시하고 파일을 그냥 열어버리는
-      // 경우가 있다. 공유 시트를 쓸 수 있으면 그쪽을 먼저 쓴다 —
-      // '파일에 저장', 에어드롭, 메신저 등 원하는 곳으로 바로 내보낼 수 있다.
-      const file = new File([blob], name, { type: 'application/json' })
-      const canShare =
-        typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })
-
-      if (canShare) {
-        try {
-          await navigator.share({ files: [file], title: '얌얌로그 백업' })
-          setNote({ kind: 'ok', text: `${summary}을 내보냈어요.` })
-          return
-        } catch (err) {
-          // 사용자가 공유를 취소한 경우엔 조용히 끝낸다
-          if ((err as Error)?.name === 'AbortError') return
-          // 그 밖의 실패는 아래 다운로드 방식으로 이어서 시도
-        }
+      let ready = readyFile
+      if (!ready) {
+        const backup = await createBackup()
+        const file = new File([JSON.stringify(backup)], backupFileName(), { type: 'application/json' })
+        const live = backup.snacks.filter((s) => !s.deletedAt).length
+        ready = { file, summary: `기록 ${live}건, 사진 ${backup.photos.length}장` }
       }
 
-      const url = URL.createObjectURL(blob)
+      // 아이폰 사파리는 blob 링크 다운로드를 무시하고 파일을 그냥 열어버리는
+      // 경우가 있다. 공유 시트를 쓸 수 있으면 그쪽만 쓴다 —
+      // '파일에 저장', 에어드롭, 메신저 등 원하는 곳으로 바로 내보낼 수 있다.
+      const canShare =
+        typeof navigator.canShare === 'function' && navigator.canShare({ files: [ready.file] })
+      if (canShare) {
+        try {
+          await navigator.share({ files: [ready.file], title: '얌얌로그 백업' })
+          await saved(`${ready.summary}을 내보냈어요.`)
+        } catch (err) {
+          if ((err as Error)?.name === 'AbortError') {
+            // 창을 그냥 닫은 것 — 조용히 넘기면 저장된 줄 안다
+            setReadyFile(null)
+            setNote({ kind: 'err', text: "아직 저장되지 않았어요. 다시 눌러 '파일에 저장'을 골라주세요." })
+          } else {
+            // 사진이 많으면 파일을 만드는 사이 아이폰이 '방금 누른 것'으로 안 쳐서 창을 막는다.
+            // 파일은 준비됐으니 한 번 더 누르면 바로 열린다
+            setReadyFile(ready)
+            setNote({ kind: 'err', text: '아직 저장되지 않았어요. 파일이 준비됐으니 한 번 더 눌러주세요.' })
+          }
+        }
+        return
+      }
+
+      const url = URL.createObjectURL(ready.file)
       const a = document.createElement('a')
       a.href = url
-      a.download = name
+      a.download = ready.file.name
       document.body.appendChild(a)
       a.click()
       a.remove()
       // 저장이 시작되기 전에 해제되지 않도록 잠시 뒤 정리
       setTimeout(() => URL.revokeObjectURL(url), 10_000)
-      setNote({ kind: 'ok', text: `${summary}을 파일로 저장했어요.` })
+      await saved(`${ready.summary}을 파일로 내보냈어요. 다운로드한 파일이 있는지 확인해주세요.`)
     } catch (e) {
       setNote({ kind: 'err', text: '백업을 만들지 못했어요. ' + (e as Error).message })
     } finally {
@@ -297,8 +319,11 @@ export function SettingsScreen({
           </p>
 
           <button className="btn btn-primary btn-block" onClick={doExport} disabled={busy !== null}>
-            {busy === 'export' ? '백업 만드는 중…' : '백업 파일 내보내기'}
+            {busy === 'export' ? '백업 만드는 중…' : readyFile ? '한 번 더 눌러 저장하기' : '백업 파일 내보내기'}
           </button>
+          <p className="muted" style={{ margin: '8px 0 0', fontSize: 12.5, textAlign: 'center' }}>
+            마지막 백업: {lastBackup ? formatWhen(lastBackup) : '아직 없어요'}
+          </p>
 
           <button
             className="btn btn-block"
