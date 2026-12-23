@@ -23,6 +23,15 @@ function b64ToBlob(b64: string, type = 'image/jpeg'): Blob {
   return new Blob([arr], { type })
 }
 
+/** 예시 기록의 수정 시각 — 사람이 고친 어떤 기록에도 지도록 1970년으로 */
+const SEED_UPDATED_AT = 1
+
+/**
+ * 앱이 스스로 값을 옮길 때의 수정 시각. '지금'이 아니라 1ms 만 올린다:
+ * 옮기기 전의 같은 판본은 이기고(가족 폰에 전해짐), 그 뒤에 사람이 고친 판본에는 진다.
+ */
+const nudge = (s: Snack) => (s.updatedAt ?? 0) + 1
+
 function uid(): string {
   return Math.random().toString(36).slice(2) + Date.now().toString(36)
 }
@@ -42,10 +51,9 @@ export async function ensureSeeded(): Promise<void> {
 async function migrateKinds(): Promise<void> {
   const db = await getDB()
   const all = (await db.getAll('snacks')) as Snack[]
-  const now = Date.now()
   for (const s of all) {
     const k = toNewKind(s.kind, s.name)
-    if (k !== s.kind) await db.put('snacks', { ...s, kind: k, updatedAt: now })
+    if (k !== s.kind) await db.put('snacks', { ...s, kind: k, updatedAt: nudge(s) })
   }
 }
 
@@ -57,9 +65,8 @@ async function migrateKinds(): Promise<void> {
 async function fixSeedOrder(): Promise<void> {
   const db = await getDB()
   const all = (await db.getAll('snacks')) as Snack[]
-  const now = Date.now()
   for (const s of placeBeforeOwn(all, SEED_SNACKS.map((x) => x.id))) {
-    await db.put('snacks', { ...s, updatedAt: now })
+    await db.put('snacks', { ...s, updatedAt: nudge(s) })
   }
 }
 
@@ -83,7 +90,9 @@ async function seedOnce(): Promise<void> {
     if (have.has(s.id)) continue
     const { agoMs, ...rest } = s
     const t = now - agoMs
-    const snack: Snack = { ...rest, createdAt: t, updatedAt: t }
+    // 수정 시각은 아주 옛날로 둔다. '지금'으로 찍으면 새로 설치한 폰이 코드로 연결할 때
+    // 예시 기록이 '방금 고친 것'으로 이겨서, 서버에 있던 진짜 기록을 덮어쓴다 (2026-12 실제 사고)
+    const snack: Snack = { ...rest, kind: toNewKind(rest.kind, rest.name), createdAt: t, updatedAt: SEED_UPDATED_AT }
     store.put(snack)
   }
   tx.objectStore('meta').put(SEED_VERSION, 'seedVersion')
