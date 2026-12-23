@@ -372,3 +372,66 @@ html.kb-open .nav { display: none; }
   display: flex; align-items: center; justify-content: center;
   background: var(--surface-2); color: var(--muted);
 }
+
+/* ===================== 인터랙션 (2026-12) =====================
+   짧고 가볍게: 0.12~0.32초, 움직임은 버튼·카드·창 자체에만.
+   .app / .screen 에는 transform 을 주지 않는다 — 고정된 아래 탭·창의 기준이 바뀐다.
+   '동작 줄이기'를 켠 아이폰에서는 styles.css 의 규칙이 모두 멈춘다. */
+:root { --ease-out: cubic-bezier(.2, .8, .2, 1); --ease-spring: cubic-bezier(.34, 1.56, .64, 1); }
+
+/* 1. 누르는 느낌 — 살짝 눌렸다 돌아온다 */
+.app button, .app .snack-btn, .app .record-row, .app .top3-card, .app .promo-banner {
+  transition: transform .14s var(--ease-out), background-color .18s ease, color .18s ease, border-color .18s ease, opacity .18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.app button:active:not(:disabled), .app .promo-banner:active { transform: scale(.96); }
+.app .snack-btn:active, .app .record-row:active { transform: scale(.985); }
+.app .top3-card:active { transform: scale(.97); }
+.app .nav-fab:active { transform: scale(.9); }
+
+/* 2. 화면 바뀔 때 — 부드럽게 나타나기 (투명도만).
+   끝난 뒤에 값을 붙잡아 두면(fill both) 화면이 겹 층이 되어, 그 안의 창이 아래 탭 밑으로
+   깔린다. 그래서 fill 없이 — 끝나면 원래대로 돌아간다 */
+@keyframes yl-fade { from { opacity: 0 } to { opacity: 1 } }
+.app .screen, .app .detail-page { animation: yl-fade .22s ease; }
+
+/* 3. 아래에서 올라오는 창 */
+@keyframes yl-sheet-up { from { transform: translateY(100%) } to { transform: none } }
+.app .sheet-backdrop { animation: yl-fade .2s ease both; }
+.app .sheet { animation: yl-sheet-up .32s var(--ease-out) both; }
+.app .detail-sheet { animation: yl-sheet-up .36s var(--ease-out) both; }
+
+/* 4. 목록이 차례로 떠오르기 (처음 10줄) */
+@keyframes yl-rise { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+.app .feed-list .snack-card, .app .record-list .record-row, .app .top3-card { animation: yl-rise .3s var(--ease-out) both; }
+.app .feed-list .snack-card:nth-child(2), .app .record-list .record-row:nth-child(2), .app .top3-card:nth-child(2) { animation-delay: .03s }
+.app .feed-list .snack-card:nth-child(3), .app .record-list .record-row:nth-child(3), .app .top3-card:nth-child(3) { animation-delay: .06s }
+.app .feed-list .snack-card:nth-child(4), .app .record-list .record-row:nth-child(4) { animation-delay: .09s }
+.app .feed-list .snack-card:nth-child(5), .app .record-list .record-row:nth-child(5) { animation-delay: .12s }
+.app .feed-list .snack-card:nth-child(6) { animation-delay: .15s }
+.app .feed-list .snack-card:nth-child(7) { animation-delay: .18s }
+.app .feed-list .snack-card:nth-child(8) { animation-delay: .21s }
+.app .feed-list .snack-card:nth-child(9) { animation-delay: .24s }
+.app .feed-list .snack-card:nth-child(n+10) { animation-delay: .27s }
+
+/* 5. 반응을 고르면 얼굴이 통통 */
+@keyframes yl-boing { 0% { transform: scale(1) } 35% { transform: scale(1.22) } 65% { transform: scale(.94) } 100% { transform: scale(1) } }
+.app .lv-btn.active img { animation: yl-boing .42s var(--ease-spring); }
+
+/* 6. 하트가 하나씩 톡톡 (상세) */
+@keyframes yl-pop { 0% { transform: scale(0); opacity: 0 } 60% { transform: scale(1.25); opacity: 1 } 100% { transform: scale(1) } }
+.app .face-hearts .heart-score path { transform-box: fill-box; transform-origin: center; animation: yl-pop .36s var(--ease-spring) both; }
+.app .face-hearts .heart-score path:nth-child(1) { animation-delay: .25s }
+.app .face-hearts .heart-score path:nth-child(2) { animation-delay: .33s }
+.app .face-hearts .heart-score path:nth-child(3) { animation-delay: .41s }
+
+/* 7. 즐겨찾기 별을 켜면 톡 */
+.app .fav-btn.on svg, .app .detail-fav.on svg { animation: yl-pop .38s var(--ease-spring); }
+
+/* 8. 개수 뱃지 숫자가 바뀌면 살짝 튐 (key 로 다시 그려질 때) */
+@keyframes yl-bump { 0% { transform: scale(.7) } 60% { transform: scale(1.15) } 100% { transform: scale(1) } }
+.app .count-badge { animation: yl-bump .3s var(--ease-spring); }
+.app .filter-summary { animation: yl-fade .2s ease both; }
+
+/* 9. 고른 칩·칸은 색이 부드럽게 바뀐다 */
+.app .chip-tab, .app .sel-chip, .app .seg-btn, .app .rx-chip, .app .lv-btn { transition: background-color .18s ease, color .18s ease, border-color .18s ease, transform .14s var(--ease-out); }

@@ -282,7 +282,7 @@ export function FeedScreen({
           종류는 위 칩에 이미 진하게 보이므로 넣지 않는다 */}
       <div className="stat-title-row feed-title-row" style={{ marginTop: 4 }}>
         <h2 className="stat-title">최근 기록</h2>
-        <span className={'count-badge' + (activeCount ? ' on' : '')}>{filtered.length}</span>
+        <span key={filtered.length} className={'count-badge' + (activeCount ? ' on' : '')}>{filtered.length}</span>
         {filterSummary && (
           <div className="filter-summary">
             <button className="filter-summary-text" onClick={() => setFilterOpen(true)}>{filterSummary}</button>
