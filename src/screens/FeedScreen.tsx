@@ -39,6 +39,8 @@ import { splitBase } from '../lib/base'
 import { fullLongDate } from '../lib/date'
 import { useBackGuard } from '../lib/useBackGuard'
 import { useSticky } from '../lib/useSticky'
+import { useDetailMorph } from '../lib/morph'
+import { allGood, celebrate } from '../components/Celebration'
 
 
 
@@ -75,7 +77,8 @@ export function FeedScreen({
   const [shown, setShown] = useState(FEED_PAGE)
 
   // 뒤로 제스처로 한 단계씩 닫히게 한다
-  useBackGuard(!!viewing, () => setViewing(null))
+  const morph = useDetailMorph()
+  useBackGuard(!!viewing, () => morph.close(false, () => setViewing(null)))
   useBackGuard(filterOpen, () => setFilterOpen(false))
   useBackGuard(searchOpen, () => { setQuery(''); setSearchOpen(false) })
 
@@ -160,7 +163,7 @@ export function FeedScreen({
       <SnackDetail
         snack={viewing}
         cats={cats}
-        onBack={() => setViewing(null)}
+        onBack={() => morph.close(true, () => setViewing(null))}
         onSaved={async (updated) => {
           setViewing(updated)
           await reload()
@@ -177,7 +180,7 @@ export function FeedScreen({
 
   // ---- 피드 ----
   return (
-    <div className="screen">
+    <div className={'screen' + (morph.quiet.current ? ' quiet' : '')}>
       <div className="topbar">
         {searchOpen ? (
           <div className="search-bar">
@@ -329,7 +332,7 @@ export function FeedScreen({
             key={s.id}
             snack={s}
             cats={cats}
-            onOpen={() => setViewing(s)}
+            onOpen={(thumb) => morph.open(thumb, !!s.photoId, () => setViewing(s))}
             onToggleFav={async () => {
               await toggleFavorite(s.id)
               await reload()
@@ -434,7 +437,7 @@ function SnackCard({
 }: {
   snack: Snack
   cats: Cat[]
-  onOpen: () => void
+  onOpen: (thumb: HTMLElement | null) => void
   onToggleFav: () => void
 }) {
   const url = usePhotoURL(snack.photoId)
@@ -452,10 +455,10 @@ function SnackCard({
         카드가 두 단이라 한 화면에 서너 개밖에 안 들어왔다. 통계의 기록
         목록처럼 한 줄로 눕히고, 반응은 오른쪽에 얼굴 + 이름 칩으로 세운다.
       */}
-      <button className="snack-btn" onClick={onOpen}>
+      <button className="snack-btn" onClick={(e) => onOpen(e.currentTarget.querySelector<HTMLElement>('.snack-thumb'))}>
         {/* 사진이 없어도 자리를 비우지 않는다 — 츄르 일러스트로 채워
             카드마다 왼쪽 정렬이 달라지는 것도 막는다 */}
-        <div className={'snack-thumb' + (url ? '' : ' no-photo-thumb')}>
+        <div className={'snack-thumb' + (url ? '' : ' no-photo-thumb')} data-morph={snack.id}>
           {url ? (
             <img src={url} alt={snack.name} loading="lazy" />
           ) : (
@@ -566,6 +569,7 @@ export function SnackDetail({
       await updateSnack(updated)
       onSaved(updated)
       setEditing(false)
+      if (allGood(cats, reactions) && !allGood(cats, snack.reactions)) celebrate(cats)
     } finally {
       setSaving(false)
     }

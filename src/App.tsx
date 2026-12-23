@@ -1,3 +1,4 @@
+import { Celebration } from './components/Celebration'
 import { useEffect, useState, useCallback } from 'react'
 import { DEFAULT_SETTINGS, type Settings } from './data/types'
 import { readSettings, writeSettings } from './data/db'
@@ -132,6 +133,7 @@ export default function App({ onApplyUpdate }: { onApplyUpdate?: () => void }) {
 
   return (
     <div className="app">
+      <Celebration />
       {onApplyUpdate && (
         <div className="update-bar">
           새 버전이 준비됐어요

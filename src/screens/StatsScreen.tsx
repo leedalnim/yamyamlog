@@ -5,6 +5,7 @@ import { REACTION_META, REACTION_SCORE } from '../data/types'
 import { listSnacks } from '../data/repo'
 import { SnackDetail } from './FeedScreen'
 import { useBackGuard } from '../lib/useBackGuard'
+import { useDetailMorph } from '../lib/morph'
 import { HAND_HANGUL } from '../lib/handChars'
 
 /** 손글씨 글꼴에 다 들어 있는 글자인지 — 없는 글자가 섞이면 기본 글꼴로 */
@@ -53,7 +54,8 @@ export function StatsScreen({ onAdd }: { onAdd?: () => void }) {
     setSnacks(await listSnacks())
   }
 
-  useBackGuard(!!viewing, () => setViewing(null))
+  const morph = useDetailMorph()
+  useBackGuard(!!viewing, () => morph.close(false, () => setViewing(null)))
 
   useEffect(() => {
     ;(async () => setSnacks(await listSnacks()))()
@@ -195,7 +197,7 @@ export function StatsScreen({ onAdd }: { onAdd?: () => void }) {
       <SnackDetail
         snack={viewing}
         cats={cats}
-        onBack={() => setViewing(null)}
+        onBack={() => morph.close(true, () => setViewing(null))}
         onSaved={async (updated) => {
           setViewing(updated)
           await reload()
@@ -223,7 +225,7 @@ export function StatsScreen({ onAdd }: { onAdd?: () => void }) {
   }
 
   return (
-    <div className="screen">
+    <div className={'screen' + (morph.quiet.current ? ' quiet' : '')}>
       <div className="topbar"><h1>통계</h1></div>
 
       {/* 냥이 선택 */}
@@ -328,7 +330,7 @@ export function StatsScreen({ onAdd }: { onAdd?: () => void }) {
                   key={r.snack.id}
                   snack={r.snack}
                   level={r.level}
-                  onOpen={() => setViewing(r.snack)}
+                  onOpen={(thumb) => morph.open(thumb, !!r.snack.photoId, () => setViewing(r.snack))}
                 />
               ))}
               {shownRecords.length > RECORDS_PREVIEW && (
@@ -349,7 +351,7 @@ export function StatsScreen({ onAdd }: { onAdd?: () => void }) {
                     key={r.snack.id}
                     snack={r.snack}
                     rank={i + 1}
-                    onOpen={() => setViewing(r.snack)}
+                    onOpen={(thumb) => morph.open(thumb, !!r.snack.photoId, () => setViewing(r.snack))}
                   />
                 ))}
               </div>
@@ -389,7 +391,7 @@ export function StatsScreen({ onAdd }: { onAdd?: () => void }) {
                   <button
                     className="record-row"
                     key={r.snack.id}
-                    onClick={() => setViewing(r.snack)}
+                    onClick={() => morph.open(null, !!r.snack.photoId, () => setViewing(r.snack))}
                   >
                     <div className="record-info">
                       <div className="record-name">{r.snack.name}</div>
@@ -457,13 +459,13 @@ function Top3Card({
 }: {
   snack: Snack
   rank: number
-  onOpen: () => void
+  onOpen: (thumb: HTMLElement | null) => void
 }) {
   const url = usePhotoURL(snack.photoId)
   return (
-    <button className="card top3-card" onClick={onOpen}>
+    <button className="card top3-card" onClick={(e) => onOpen(e.currentTarget.querySelector<HTMLElement>('.top3-thumb'))}>
       <img src={RANK_BADGES[rank - 1] ?? rank3Url} alt={rank + "위"} className="top3-medal" />
-      <div className="top3-thumb">
+      <div className="top3-thumb" data-morph={'top-' + snack.id}>
         {url ? <img src={url} alt={snack.name} loading="lazy" /> : <NoPhoto />}
       </div>
       <div className="top3-name">{snack.name}</div>
@@ -478,12 +480,12 @@ function RecordRow({
 }: {
   snack: Snack
   level: ReactionLevel
-  onOpen: () => void
+  onOpen: (thumb: HTMLElement | null) => void
 }) {
   const url = usePhotoURL(snack.photoId)
   return (
-    <button className="record-row" onClick={onOpen}>
-      <div className="record-thumb">
+    <button className="record-row" onClick={(e) => onOpen(e.currentTarget.querySelector<HTMLElement>('.record-thumb'))}>
+      <div className="record-thumb" data-morph={'rec-' + snack.id}>
         {url ? <img src={url} alt={snack.name} loading="lazy" /> : <NoPhoto />}
       </div>
       <div className="record-info">

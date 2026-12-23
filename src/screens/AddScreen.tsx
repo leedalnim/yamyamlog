@@ -1,3 +1,4 @@
+import { allGood, celebrate } from '../components/Celebration'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BaseChooser, KindChooser, ReactionEditor, useCatsAndGroups, usePhotoURL } from '../components/common'
 import { CatalogRow, Highlight, PhotoGrid } from '../components/photoPick'
@@ -186,6 +187,8 @@ export function AddScreen({ onDone, onCancel }: { onDone: () => void; onCancel: 
         await addSnack({ name, kind, base, memo, photoId, reactions })
       }
       onDone()
+      // 이미 전원 잘 먹음이던 기록에 더한 것이면 다시 축하하지 않는다
+      if (allGood(cats, reactions) && !(mergeInto && allGood(cats, mergeInto.reactions))) celebrate(cats)
     } finally {
       setSaving(false)
     }

@@ -3,6 +3,7 @@ import { listCats, listGroups, getPhotoURL } from '../data/repo'
 import type { Cat, Group, ReactionLevel } from '../data/types'
 import { BASE_PRESETS, KIND_PRESETS, REACTION_META } from '../data/types'
 import { FaceNeutral, ReactionIcon } from './icons'
+import { ActFace } from './ActFace'
 import { joinBase, splitBase, toggleBase } from '../lib/base'
 
 /** 고양이 얼굴 아이콘 (가이드 에셋) */
@@ -54,7 +55,7 @@ export function usePhotoURL(photoId?: string) {
  * 기호도 하트 3개 — 잘 먹음 3, 보통 2, 안 먹음 0.
  * 색은 CSS(--heart-on / --heart-off)로 둬서 다크 모드에서 바뀐다.
  */
-const HEART_D = 'M7 12.45l-.85-.77C3.15 8.96 1.17 7.16 1.17 4.96c0-1.8 1.41-3.21 3.21-3.21 1.01 0 1.99.47 2.62 1.22.64-.75 1.61-1.22 2.63-1.22 1.79 0 3.21 1.41 3.21 3.21 0 2.2-1.99 4-4.99 6.73L7 12.45z'
+export const HEART_D = 'M7 12.45l-.85-.77C3.15 8.96 1.17 7.16 1.17 4.96c0-1.8 1.41-3.21 3.21-3.21 1.01 0 1.99.47 2.62 1.22.64-.75 1.61-1.22 2.63-1.22 1.79 0 3.21 1.41 3.21 3.21 0 2.2-1.99 4-4.99 6.73L7 12.45z'
 export const HEART_SCORE: Record<ReactionLevel, number> = { good: 3, ok: 2, bad: 0 }
 export function HeartScore({ level }: { level: ReactionLevel }) {
   const n = HEART_SCORE[level]
@@ -293,6 +294,8 @@ export function ReactionChooser({
   onChange: (level: ReactionLevel | undefined) => void
 }) {
   const levels: ReactionLevel[] = ['good', 'ok', 'bad']
+  // 방금 누른 반응만 연기한다 — 수정 화면을 열 때 이미 골라 둔 얼굴까지 움직이면 정신없다
+  const [act, setAct] = useState<{ lv: ReactionLevel; n: number } | null>(null)
   return (
     <div className="chooser">
       <div className="chooser-name">{cat.name}</div>
@@ -307,9 +310,12 @@ export function ReactionChooser({
               className={'lv-btn' + (active ? ' active' : '')}
               data-level={lv}
               aria-pressed={active}
-              onClick={() => onChange(active ? undefined : lv)}
+              onClick={() => {
+                onChange(active ? undefined : lv)
+                setAct((p) => (active ? null : { lv, n: (p?.n ?? 0) + 1 }))
+              }}
             >
-              <ReactionIcon level={lv} size={30} />
+              <ActFace key={act?.lv === lv ? act.n : 0} level={lv} size={30} playing={active && act?.lv === lv} />
               {m.short}
             </button>
           )
