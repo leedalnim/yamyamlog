@@ -207,7 +207,7 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/rest/v1/rpc/create_household') {
     const uid = userOf(req)
     if (!uid) return json(res, 401, { message: '로그인이 필요합니다' })
-    // 실제 서버와 같은 형식으로 만든다 — TG7K-JS27 (영문·숫자 8자 + 하이픈)
+    // 실제 서버와 같은 형식으로 만든다 — ABCD-2345 (영문·숫자 8자 + 하이픈)
     // 예전에는 숫자 4자리로 만들었는데, 그 바람에 영문이 섞인 진짜 코드에서만
     // 터지는 문제를 여기서 못 잡았다.
     const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'

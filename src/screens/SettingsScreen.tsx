@@ -26,7 +26,7 @@ import { useEffect } from 'react'
 /**
  * 코드 입력을 보기 좋은 형태로 다듬는다.
  * 영문·숫자만 남기고 대문자로 바꾼 뒤, 4자를 넘으면 하이픈을 끼운다.
- * (TG7K-JS27 / tg7kjs27 / TG7K JS27 을 모두 같은 값으로 받는다)
+ * (ABCD-2345 / abcd2345 / ABCD 2345 을 모두 같은 값으로 받는다)
  */
 function formatCode(raw: string): string {
   const t = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)
@@ -423,13 +423,13 @@ export function SettingsScreen({
                 이미 코드가 있다면
               </div>
               {/*
-                코드는 TG7K-JS27 처럼 영문·숫자 8자에 하이픈이 하나 들어간다.
+                코드는 ABCD-2345 처럼 영문·숫자 8자에 하이픈이 하나 들어간다.
                 하이픈은 눈으로 읽기 좋으라고 넣은 것이므로, 사용자가 안 쳐도
                 4자마다 알아서 넣어준다. 붙여넣기도 그대로 받는다.
               */}
               <input
                 className="input join-input"
-                placeholder="예: TG7K-JS27"
+                placeholder="예: ABCD-2345"
                 value={joinCode}
                 onChange={(e) => setJoinCode(formatCode(e.target.value))}
                 inputMode="text"
