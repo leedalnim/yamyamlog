@@ -184,9 +184,9 @@ export async function updateCat(cat: Cat): Promise<void> {
 }
 
 // ---------- 사진 ----------
-/** id 를 주면 서버에 이미 있는 그 사진으로 저장한다 */
-export async function savePhoto(blob: Blob, id = uid()): Promise<string> {
+export async function savePhoto(blob: Blob): Promise<string> {
   const db = await getDB()
+  const id = uid()
   await db.put('photos', { id, blob })
   return id
 }
