@@ -13,7 +13,7 @@ import {
 import type { Cat, ReactionLevel, Snack } from '../data/types'
 import { REACTION_META } from '../data/types'
 import { deleteSnack, listSnacks, savePhoto, toggleFavorite, updateSnack } from '../data/repo'
-import { LostPhotoSheet } from '../components/LostPhotoSheet'
+import { LostPhotoGrid } from '../components/LostPhotoGrid'
 import { PhotoFindSheet } from '../components/photoPick'
 import { listLostPhotos } from '../data/lostPhotos'
 import { PhotoEditSheet } from '../components/PhotoEditSheet'
@@ -558,7 +558,7 @@ export function SnackDetail({
   const [findOpen, setFindOpen] = useState(false)
   // 기록과 연결이 끊긴 예전 사진 — 사진 없는 기록을 고칠 때, 남은 게 있을 때만 보인다
   const [lost, setLost] = useState<string[]>([])
-  const [lostOpen, setLostOpen] = useState(false)
+  const [lostId, setLostId] = useState<string>()
   useEffect(() => {
     if (!editing || snack.photoId) return
     let alive = true
@@ -579,6 +579,7 @@ export function SnackDetail({
     setNewPhoto(blob)
     setNewPreview(URL.createObjectURL(blob))
     setRemovePhoto(false)
+    setLostId(undefined)
     setFindOpen(false)
   }
 
@@ -587,6 +588,7 @@ export function SnackDetail({
     setNewPhoto(null)
     setNewPreview(undefined)
     setRemovePhoto(false)
+    setLostId(undefined)
   }
 
   async function pickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
@@ -598,6 +600,7 @@ export function SnackDetail({
     setNewPhoto(blob)
     setNewPreview(URL.createObjectURL(blob))
     setRemovePhoto(false)
+    setLostId(undefined)
   }
 
   async function save() {
@@ -605,7 +608,8 @@ export function SnackDetail({
     try {
       let photoId = snack.photoId
       if (removePhoto) photoId = undefined
-      else if (newPhoto) photoId = await savePhoto(newPhoto)
+      // 추천 사진은 서버에 있던 그 파일에 다시 잇는다 (복사본을 만들지 않는다)
+      else if (newPhoto) photoId = await savePhoto(newPhoto, lostId)
 
       const updated: Snack = {
         ...snack,
@@ -666,6 +670,7 @@ export function SnackDetail({
                   className="mini-btn mini-danger"
                   onClick={() => {
                     setRemovePhoto(true)
+                    setLostId(undefined)
                     setNewPhoto(null)
                     if (newPreview) URL.revokeObjectURL(newPreview)
                     setNewPreview(undefined)
@@ -694,9 +699,15 @@ export function SnackDetail({
             </button>
           )}
           {!snack.photoId && lost.length > 0 && (
-            <button className="nv-naver nv-naver-line" onClick={() => setLostOpen(true)}>
-              예전 사진에서 고르기 ({lost.length})
-            </button>
+            <LostPhotoGrid
+              ids={lost}
+              selected={lostId}
+              onPick={(id, blob) => {
+                applyFound(blob)
+                setLostId(id)
+              }}
+              onClear={resetPhoto}
+            />
           )}
           {/* 바꾸거나 뺐다가 마음이 바뀌면 원래 사진으로 */}
           {url && (newPhoto || removePhoto) && (
@@ -746,16 +757,6 @@ export function SnackDetail({
 
         {trimOpen && shownPhoto && (
           <PhotoEditSheet src={shownPhoto} onDone={applyTrimmed} onClose={() => setTrimOpen(false)} />
-        )}
-        {lostOpen && (
-          <LostPhotoSheet
-            ids={lost}
-            onPick={(b) => {
-              applyFound(b)
-              setLostOpen(false)
-            }}
-            onClose={() => setLostOpen(false)}
-          />
         )}
         {findOpen && (
           <PhotoFindSheet initialQuery={name} onPick={applyFound} onClose={() => setFindOpen(false)} />
