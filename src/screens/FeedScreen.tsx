@@ -13,7 +13,9 @@ import {
 import type { Cat, ReactionLevel, Snack } from '../data/types'
 import { REACTION_META } from '../data/types'
 import { deleteSnack, listSnacks, savePhoto, toggleFavorite, updateSnack } from '../data/repo'
+import { LostPhotoSheet } from '../components/LostPhotoSheet'
 import { PhotoFindSheet } from '../components/photoPick'
+import { listLostPhotos } from '../data/lostPhotos'
 import { PhotoEditSheet } from '../components/PhotoEditSheet'
 import { photoSearchState } from '../lib/photoSearch'
 import { compressImage } from '../lib/image'
@@ -554,6 +556,17 @@ export function SnackDetail({
   const shownPhoto = removePhoto ? undefined : (newPreview ?? url)
   // 이름으로 사진 찾기 — 사진만 바꾸고, 저장은 '저장'을 눌러야 된다
   const [findOpen, setFindOpen] = useState(false)
+  // 기록과 연결이 끊긴 예전 사진 — 사진 없는 기록을 고칠 때, 남은 게 있을 때만 보인다
+  const [lost, setLost] = useState<string[]>([])
+  const [lostOpen, setLostOpen] = useState(false)
+  useEffect(() => {
+    if (!editing || snack.photoId) return
+    let alive = true
+    void listLostPhotos().then((ids) => alive && setLost(ids))
+    return () => {
+      alive = false
+    }
+  }, [editing, snack.photoId])
   // 사진 다듬기 — 다듬은 사진도 '저장'을 눌러야 반영된다
   const [trimOpen, setTrimOpen] = useState(false)
   function applyTrimmed(blob: Blob) {
@@ -680,6 +693,11 @@ export function SnackDetail({
               <IconSearch size={16} />이름으로 다른 사진 찾기
             </button>
           )}
+          {!snack.photoId && lost.length > 0 && (
+            <button className="nv-naver nv-naver-line" onClick={() => setLostOpen(true)}>
+              예전 사진에서 고르기 ({lost.length})
+            </button>
+          )}
           {/* 바꾸거나 뺐다가 마음이 바뀌면 원래 사진으로 */}
           {url && (newPhoto || removePhoto) && (
             <button className="pk-undo" onClick={resetPhoto}>
@@ -728,6 +746,16 @@ export function SnackDetail({
 
         {trimOpen && shownPhoto && (
           <PhotoEditSheet src={shownPhoto} onDone={applyTrimmed} onClose={() => setTrimOpen(false)} />
+        )}
+        {lostOpen && (
+          <LostPhotoSheet
+            ids={lost}
+            onPick={(b) => {
+              applyFound(b)
+              setLostOpen(false)
+            }}
+            onClose={() => setLostOpen(false)}
+          />
         )}
         {findOpen && (
           <PhotoFindSheet initialQuery={name} onPick={applyFound} onClose={() => setFindOpen(false)} />
