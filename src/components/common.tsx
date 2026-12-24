@@ -62,7 +62,10 @@ export function HeartScore({ level }: { level: ReactionLevel }) {
   return (
     <svg className="heart-score" width="46" height="14" viewBox="0 0 46 14" role="img" aria-label={REACTION_META[level].label}>
       {[0, 1, 2].map((i) => (
-        <path key={i} d={HEART_D} transform={`translate(${i * 16} 0)`} className={i < n ? 'on' : 'off'} />
+        // 자리는 g 가 잡는다 — path 에 두면 튀어나오는 움직임(CSS transform)이 자리를 덮어 하트가 겹친다
+        <g key={i} transform={`translate(${i * 16} 0)`}>
+          <path d={HEART_D} className={i < n ? 'on' : 'off'} />
+        </g>
       ))}
     </svg>
   )

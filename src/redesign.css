@@ -422,9 +422,9 @@ html.kb-open .nav { display: none; }
 /* 6. 하트가 하나씩 톡톡 (상세) */
 @keyframes yl-pop { 0% { transform: scale(0); opacity: 0 } 60% { transform: scale(1.25); opacity: 1 } 100% { transform: scale(1) } }
 .app .face-hearts .heart-score path { transform-box: fill-box; transform-origin: center; animation: yl-pop .36s var(--ease-spring) both; }
-.app .face-hearts .heart-score path:nth-child(1) { animation-delay: .25s }
-.app .face-hearts .heart-score path:nth-child(2) { animation-delay: .33s }
-.app .face-hearts .heart-score path:nth-child(3) { animation-delay: .41s }
+.app .face-hearts .heart-score g:nth-child(1) path { animation-delay: .25s }
+.app .face-hearts .heart-score g:nth-child(2) path { animation-delay: .33s }
+.app .face-hearts .heart-score g:nth-child(3) path { animation-delay: .41s }
 
 /* 7. 즐겨찾기 별을 켜면 톡 */
 .app .fav-btn.on svg, .app .detail-fav.on svg { animation: yl-pop .38s var(--ease-spring); }
