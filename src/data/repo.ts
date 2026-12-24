@@ -32,6 +32,12 @@ const SEED_UPDATED_AT = 1
  */
 const nudge = (s: Snack) => (s.updatedAt ?? 0) + 1
 
+/** 사람이 기록을 바꿨다고 알린다 — App 이 듣고 곧바로 서버에 올린다 */
+export const CHANGED_EVENT = 'yamyam-changed'
+const changed = () => {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(CHANGED_EVENT))
+}
+
 function uid(): string {
   return Math.random().toString(36).slice(2) + Date.now().toString(36)
 }
@@ -153,6 +159,7 @@ export async function addCat(input: {
     updatedAt: Date.now(),
   }
   await db.put('cats', cat)
+  changed()
   return cat
 }
 
@@ -167,11 +174,13 @@ export async function deleteCat(id: string): Promise<void> {
   if (!cat) return
   const now = Date.now()
   await db.put('cats', { ...cat, deletedAt: now, updatedAt: now })
+  changed()
 }
 
 export async function updateCat(cat: Cat): Promise<void> {
   const db = await getDB()
   await db.put('cats', { ...cat, updatedAt: Date.now() })
+  changed()
 }
 
 // ---------- 사진 ----------
@@ -215,12 +224,14 @@ export async function addSnack(input: SnackInput): Promise<Snack> {
     updatedAt: now,
   }
   await db.put('snacks', snack)
+  changed()
   return snack
 }
 
 export async function updateSnack(snack: Snack): Promise<void> {
   const db = await getDB()
   await db.put('snacks', { ...snack, updatedAt: Date.now() })
+  changed()
 }
 
 /**
@@ -238,6 +249,7 @@ export async function deleteSnack(id: string): Promise<void> {
   const now = Date.now()
   await db.put('snacks', { ...snack, deletedAt: now, updatedAt: now })
   if (snack.photoId) await db.delete('photos', snack.photoId)
+  changed()
 }
 
 /** 즐겨찾기 켜고 끄기 */
@@ -246,6 +258,7 @@ export async function toggleFavorite(id: string): Promise<void> {
   const s = (await db.get('snacks', id)) as Snack | undefined
   if (!s) return
   await db.put('snacks', { ...s, favorite: !s.favorite, updatedAt: Date.now() })
+  changed()
 }
 
 export async function listSnacks(): Promise<Snack[]> {

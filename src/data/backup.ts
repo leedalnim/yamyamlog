@@ -10,6 +10,7 @@
  */
 import { getDB } from './db'
 import { SEED_VERSION } from './seed'
+import { readHousehold, readLastSyncedAt } from './sync'
 import type { Cat, Group, Snack } from './types'
 
 export const BACKUP_FORMAT = 'yamyamlog-backup'
@@ -78,6 +79,9 @@ export async function backupDue(): Promise<{ days: number | null } | undefined> 
   const db = await getDB()
   const now = Date.now()
   if (((await db.get('meta', SNOOZE_KEY)) as number | undefined ?? 0) > now) return undefined
+  // 서버에 잘 저장되고 있으면 파일로 빼 두라고 조르지 않는다
+  const synced = (await readHousehold()) ? await readLastSyncedAt() : null
+  if (synced !== null && now - synced < SNOOZE_DAYS * DAY) return undefined
   // 직접 적은 기록이 없으면 잃을 것도 없다
   const own = ((await db.getAll('snacks')) as Snack[]).some((s) => !s.deletedAt && !s.id.startsWith('s-'))
   if (!own) return undefined

@@ -252,6 +252,11 @@ export function syncNow(): Promise<SyncResult | SyncSkip> {
   return inflight
 }
 
+/** 기록을 바꾼 직후에 부른다. 이미 돌고 있던 맞추기는 방금 바꾼 것을 못 봤을 수 있어 끝난 뒤 한 번 더 한다 */
+export function syncAfterChange(): Promise<SyncResult | SyncSkip> {
+  return inflight ? inflight.then(() => syncNow()) : syncNow()
+}
+
 /**
  * 시계 어긋남(clock)은 기다리면 풀리므로 몇 번 쉬었다가 다시 해 본다.
  * 다른 실패는 기다려도 그대로라 바로 돌려준다.
@@ -297,8 +302,14 @@ async function runSyncOnce(): Promise<SyncResult | SyncSkip> {
     const catPlan = mergeLists(localCats, (remoteCatsRes.data ?? []).map(rowToCat))
 
     // 원격 → 로컬
-    for (const s of snackPlan.toLocal) await db.put('snacks', s)
-    for (const c of catPlan.toLocal) await db.put('cats', c)
+    // 서버와 이야기하는 사이 이 폰에서 더 새로 고쳤으면 그걸 덮지 않는다
+    const putIfNewer = async (store: 'snacks' | 'cats', rec: Snack | Cat) => {
+      const cur = (await db.get(store, rec.id)) as Snack | Cat | undefined
+      if (cur && (cur.updatedAt ?? 0) > (rec.updatedAt ?? 0)) return
+      await db.put(store, rec)
+    }
+    for (const s of snackPlan.toLocal) await putIfNewer('snacks', s)
+    for (const c of catPlan.toLocal) await putIfNewer('cats', c)
 
     // 로컬 → 원격
     if (snackPlan.toRemote.length > 0) {

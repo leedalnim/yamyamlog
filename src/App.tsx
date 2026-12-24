@@ -2,9 +2,9 @@ import { Celebration } from './components/Celebration'
 import { useEffect, useState, useCallback } from 'react'
 import { DEFAULT_SETTINGS, type Settings } from './data/types'
 import { readSettings, writeSettings } from './data/db'
-import { ensureSeeded } from './data/repo'
+import { CHANGED_EVENT, ensureSeeded } from './data/repo'
 import { backupDue, snoozeBackup } from './data/backup'
-import { lastSyncFailure, readLastSyncedAt, syncNow } from './data/sync'
+import { lastSyncFailure, readHousehold, readLastSyncedAt, syncAfterChange, syncNow } from './data/sync'
 import { FeedScreen } from './screens/FeedScreen'
 import { AddScreen } from './screens/AddScreen'
 import { StatsScreen } from './screens/StatsScreen'
@@ -36,6 +36,8 @@ export default function App({ onApplyUpdate }: { onApplyUpdate?: () => void }) {
   // 서버에 며칠째 못 닿고 있을 때만 홈에 알린다. 한두 번 실패는 흔하고
   // 다음에 알아서 맞춰지므로 조용히 넘긴다. days: 마지막으로 맞춘 뒤 지난 날 (null = 한 번도 못 맞춤)
   const [syncStuck, setSyncStuck] = useState<{ days: number | null; hint: string } | null>(null)
+  // 방금 바꾼 것이 아직 서버에 못 올라갔는가 — 며칠 기다리지 않고 바로 알린다
+  const [unsaved, setUnsaved] = useState(false)
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [dataVersion, setDataVersion] = useState(0)
 
@@ -78,8 +80,17 @@ export default function App({ onApplyUpdate }: { onApplyUpdate?: () => void }) {
   // 앱을 열 때와 다시 앞으로 돌아올 때 조용히 한 번 맞춘다.
   // 실패해도 아무 일 없다 — 기록은 이 기기에 있고, 다음 기회에 다시 맞춘다.
   useEffect(() => {
+    let dirty = false // 바꾼 뒤 아직 서버에 못 올린 것이 있다
+    let timer: ReturnType<typeof setTimeout> | undefined
     const run = () => {
-      void syncNow().then(async (r) => {
+      const hadChange = dirty
+      dirty = false
+      clearTimeout(timer)
+      void (hadChange ? syncAfterChange() : syncNow()).then(async (r) => {
+        if (hadChange && (r === 'failed' || r === 'offline')) {
+          dirty = true
+          if (await readHousehold()) setUnsaved(true)
+        } else if (typeof r !== 'string' && !dirty) setUnsaved(false)
         if (r === 'failed') {
           const last = await readLastSyncedAt()
           const days = last === null ? null : Math.floor((Date.now() - last) / 86_400_000)
@@ -104,10 +115,24 @@ export default function App({ onApplyUpdate }: { onApplyUpdate?: () => void }) {
     }
     run()
     const onVisible = () => {
-      if (document.visibilityState === 'visible') run()
+      // 앱을 내릴 때도, 아직 안 올린 것이 있으면 바로 올린다
+      if (document.visibilityState === 'visible' || dirty) run()
+    }
+    // 저장하면 곧바로 서버에 올린다 (연달아 누르는 건 한 번으로 모은다)
+    const onChanged = () => {
+      dirty = true
+      clearTimeout(timer)
+      timer = setTimeout(run, 800)
     }
     document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
+    window.addEventListener(CHANGED_EVENT, onChanged)
+    window.addEventListener('online', run)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener(CHANGED_EVENT, onChanged)
+      window.removeEventListener('online', run)
+    }
   }, [refresh])
 
   // 시스템 다크모드 변화 반영
@@ -152,6 +177,7 @@ export default function App({ onApplyUpdate }: { onApplyUpdate?: () => void }) {
           onAdd={() => setTab('add')}
           onChanged={refresh}
           syncStuck={syncStuck}
+          unsaved={unsaved}
           onSyncStuck={() => setTab('settings')}
           backup={backup}
           onBackup={() => setTab('settings')}
@@ -172,6 +198,7 @@ export default function App({ onApplyUpdate }: { onApplyUpdate?: () => void }) {
           onDataChanged={() => {
             // 설정에서 직접 맞추는 데 성공했으면 홈의 알림도 내린다
             setSyncStuck(null)
+            setUnsaved(false)
             refresh()
           }}
         />

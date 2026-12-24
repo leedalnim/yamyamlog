@@ -52,6 +52,7 @@ export function FeedScreen({
   onChanged,
   syncStuck,
   onSyncStuck,
+  unsaved,
   backup,
   onBackup,
   onBackupLater,
@@ -61,6 +62,8 @@ export function FeedScreen({
   /** 서버에 며칠째 못 닿고 있으면 채워진다 (days: 마지막으로 맞춘 뒤 지난 날) */
   syncStuck?: { days: number | null; hint: string } | null
   onSyncStuck?: () => void
+  /** 방금 바꾼 것이 아직 서버에 못 올라갔다 */
+  unsaved?: boolean
   /** 백업할 때가 됐으면 채워진다 (days: 지난 날, 한 번도 안 했으면 null) */
   backup?: { days: number | null }
   onBackup?: () => void
@@ -256,7 +259,17 @@ export function FeedScreen({
         </div>
       )}
       {/* 알림은 한 번에 하나만 — 서버 문제가 먼저다 */}
-      {!syncStuck && backup && (
+      {!syncStuck && unsaved && (
+        <div className="sync-stuck">
+          <span className="sync-stuck-ico" aria-hidden>☁️</span>
+          <div className="sync-stuck-text">
+            <b>아직 서버에 저장되지 않았어요</b>
+            <span>이 폰에는 있어요. 앱을 지우지 마세요</span>
+          </div>
+          <button onClick={onSyncStuck}>확인</button>
+        </div>
+      )}
+      {!syncStuck && !unsaved && backup && (
         <div className="sync-stuck">
           <span className="sync-stuck-ico" aria-hidden>💾</span>
           <div className="sync-stuck-text">
