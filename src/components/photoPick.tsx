@@ -39,7 +39,7 @@ export function CatalogRow({ item, query, onPick }: { item: CatalogItem; query: 
 
 /**
  * 이름이 바뀌면 잠깐 기다렸다 찾는다. items: null = 못 씀.
- * more() 는 다음 24장을 더 불러와 뒤에 붙인다. end = 더 없음.
+ * more() 는 다음 20장을 더 불러와 뒤에 붙인다. end = 더 없음.
  */
 function usePhotoSearch(query: string, enabled: boolean, wait = 600) {
   const [items, setItems] = useState<PhotoHit[] | null>([])

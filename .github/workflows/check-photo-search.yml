@@ -40,7 +40,7 @@ jobs:
             -H "apikey: $KEY" -H "Authorization: Bearer $token" -H "Content-Type: application/json" -d "$body2")
           echo "사진 받기 응답: $code2, 크기: $(wc -c < photo.bin) 바이트, 종류: $(file -b photo.bin | cut -c1-40)"
           [ "$code" = 200 ] && [ "$code2" = 200 ] && echo "확인: 사진 찾기가 동작한다"
-          # 다음 쪽(2쪽) — '사진 더 보기'가 24장 뒤로 이어지는지
+          # 다음 쪽(2쪽) — '사진 더 보기'가 20장 뒤로 이어지는지
           body3=$(python3 -c "import json,os; print(json.dumps({'q': os.environ['Q'], 'page': 2}))")
           code3=$(curl -s -o page2.json -w '%{http_code}' -X POST "$URL/functions/v1/photo-search" \
             -H "apikey: $KEY" -H "Authorization: Bearer $token" -H "Content-Type: application/json" -d "$body3")

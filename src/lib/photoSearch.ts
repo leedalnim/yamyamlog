@@ -65,7 +65,7 @@ async function invoke<T>(body: object): Promise<T | null> {
   }
 }
 
-/** 이름으로 사진을 찾는다(24장씩, page 1부터). 못 쓰면 null */
+/** 이름으로 사진을 찾는다(20장씩, page 1부터). 못 쓰면 null */
 export async function searchPhotos(q: string, page = 1): Promise<PhotoPage | null> {
   const key = q.trim().replace(/\s+/g, ' ')
   if (key.length < 2) return { items: [], end: true }

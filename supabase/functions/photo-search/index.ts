@@ -5,7 +5,7 @@
 // 함수에 "이 이름으로 찾아 줘"만 보낸다.
 //
 // 하는 일 두 가지:
-//   { q: "조공 오키로스틱 퍼플", page: 1 } → 사진 목록 24장씩 (page 2, 3… 로 다음 24장)
+//   { q: "조공 오키로스틱 퍼플", page: 1 } → 사진 목록 20장씩 (page 2, 3… 로 다음 20장)
 //   { img: "<원본 주소>", sig: "<서명>", thumb: "<썸네일 주소>" } → 그 사진 파일 (앱에 저장할 것)
 //     브라우저는 다른 사이트 사진을 파일로 받아 저장할 수 없어서 여기서 대신 받는다.
 //     아무 주소나 대신 여는 통로가 되지 않게, 원본 주소는 이 함수가 검색 결과로
@@ -30,7 +30,11 @@ function json(body: unknown, status = 200) {
 }
 
 const API = 'https://naverapihub.apigw.ntruss.com/search/v1/image'
-const PER = 24
+// 2027-01-25 부터 네이버가 한 번에 20장, 시작 위치 181, 모두 200장까지만 준다.
+// 넘기면 오류가 나므로 미리 그 안에 맞춘다. (하루 5,000번 · 초당 20번도 그날부터)
+const PER = 20
+const MAX_TOTAL = 200
+const LAST_PAGE = MAX_TOTAL / PER // 10쪽 → 시작 위치 181
 const MAX_IMAGE = 5 * 1024 * 1024
 
 // ---- 원본 주소 서명 (이 함수가 내준 주소만 다시 받기 위해) ----
@@ -85,8 +89,7 @@ Deno.serve(async (req) => {
   if (typeof body.q === 'string') {
     const q = body.q.trim().slice(0, 80)
     if (q.length < 2) return json({ items: [], end: true })
-    // 네이버는 1000번째 결과까지 준다
-    const page = Math.min(41, Math.max(1, Math.floor(Number(body.page) || 1)))
+    const page = Math.min(LAST_PAGE, Math.max(1, Math.floor(Number(body.page) || 1)))
     const start = (page - 1) * PER + 1
     const url = `${API}?query=${encodeURIComponent(q)}&display=${PER}&start=${start}&sort=sim&filter=all`
     const r = await fetch(url, { headers: { 'X-NCP-APIGW-API-KEY-ID': id, 'X-NCP-APIGW-API-KEY': secret } })
@@ -113,7 +116,7 @@ Deno.serve(async (req) => {
       })
     }
     const total = Number(data.total) || 0
-    const end = (data.items ?? []).length < PER || start + PER > Math.min(total, 1000)
+    const end = (data.items ?? []).length < PER || start + PER > Math.min(total, MAX_TOTAL)
     return json({ items, end })
   }
 

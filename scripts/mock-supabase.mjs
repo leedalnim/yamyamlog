@@ -44,9 +44,9 @@ const FAKE_IMG = await (async () => {
 })()
 // 3쪽(72장)까지 있는 척
 const fakePhotos = (q, page = 1) =>
-  Array.from({ length: q.length > 3 && page <= 3 ? 24 : 0 }, (_, i) => ({
-    thumb: `https://search.pstatic.net/common/?src=fake${(page - 1) * 24 + i}&type=b400`,
-    img: `https://example.com/fake${(page - 1) * 24 + i}.jpg`,
+  Array.from({ length: q.length > 3 && page <= 3 ? 20 : 0 }, (_, i) => ({
+    thumb: `https://search.pstatic.net/common/?src=fake${(page - 1) * 20 + i}&type=b400`,
+    img: `https://example.com/fake${(page - 1) * 20 + i}.jpg`,
     sig: 'mock',
     site: i % 2 ? '네이버 블로그' : '11번가',
   }))

@@ -34,6 +34,7 @@ SQL Editor에 파일 내용을 붙여넣고 Run. **번호 순서대로** 실행�
 1. **네이버 열쇠** — 네이버 클라우드 콘솔 → NAVER API HUB → Application 등록 →
    '이미지 (NAVER Search Image API)' 선택 → Client ID / Client Secret ✅ 받음
    - 2026-10 현재 한시적 무료(검색 카테고리 월 77만 5천 건). 유료 전환 시 사전 공지
+   - 2027-01-25 부터: 하루 5,000번 · 초당 20번 · 한 번에 20장 · 모두 200장까지 (함수는 맞춰 둠)
 2. **Supabase 비밀 값** — Edge Functions → Secrets
    - `NAVER_HUB_ID` = Client ID, `NAVER_HUB_SECRET` = Client Secret ✅ 넣음
    - 예전 `KAKAO_REST_KEY` 는 이제 안 쓴다 (지워도 된다)
